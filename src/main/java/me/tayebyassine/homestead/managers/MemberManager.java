@@ -105,7 +105,7 @@ public final class MemberManager {
      * Returns the list of members of a region.
      */
     public static List<RegionMember> getMembersOfRegion(long regionId) {
-        return Homestead.MEMBER_CACHE.getAll().stream()
+        return Homestead.MEMBER_CACHE.values().stream()
                 .filter(m -> m.getRegionId() == regionId)
                 .collect(Collectors.toList());
     }
@@ -114,7 +114,7 @@ public final class MemberManager {
      * Returns the number of members in the server.
      */
     public static int getMemberCount() {
-        return getAllMembers().size();
+        return Homestead.MEMBER_CACHE.size();
     }
 
     /**
@@ -128,7 +128,7 @@ public final class MemberManager {
      * Returns the number of members in a region.
      */
     public static int getMemberCount(long regionId) {
-        return getMembersOfRegion(regionId).size();
+        return (int) Homestead.MEMBER_CACHE.values().stream().filter(m -> m.getRegionId() == regionId).count();
     }
 
     /**
@@ -156,7 +156,7 @@ public final class MemberManager {
      * Returns the list of members of a sub-area.
      */
     public static List<RegionMember> getMembersOfSubArea(long subAreaId) {
-        return Homestead.MEMBER_CACHE.getAll().stream()
+        return Homestead.MEMBER_CACHE.values().stream()
                 .filter(m -> m.getSubAreaId() == subAreaId)
                 .collect(Collectors.toList());
     }
@@ -172,7 +172,7 @@ public final class MemberManager {
      * Returns the number of members in a sub-area.
      */
     public static int getSubAreaMemberCount(long subAreaId) {
-        return getMembersOfSubArea(subAreaId).size();
+        return (int) Homestead.MEMBER_CACHE.values().stream().filter(m -> m.getSubAreaId() == subAreaId).count();
     }
 
     /**
@@ -186,7 +186,7 @@ public final class MemberManager {
      * Returns all memberships for a specific player across regions and sub-areas.
      */
     public static List<RegionMember> getAllMembersOfPlayer(UUID playerId) {
-        return Homestead.MEMBER_CACHE.getAll().stream()
+        return Homestead.MEMBER_CACHE.values().stream()
                 .filter(m -> m.getPlayerId().equals(playerId))
                 .collect(Collectors.toList());
     }
@@ -385,8 +385,7 @@ public final class MemberManager {
      * Checks if a player is a member of a region.
      */
     public static boolean isMemberOfRegion(long regionId, UUID playerId) {
-        return getMembersOfRegion(regionId).stream()
-                .anyMatch(b -> b.getPlayerId().equals(playerId));
+        return findRegionMember(regionId, playerId) != null;
     }
 
     /**
@@ -418,8 +417,7 @@ public final class MemberManager {
      * Checks if a player is a member of a sub-area.
      */
     public static boolean isMemberOfSubArea(long subAreaId, OfflinePlayer player) {
-        return getMembersOfSubArea(subAreaId).stream()
-                .anyMatch(b -> b.getPlayerId().equals(player.getUniqueId()));
+        return findSubAreaMember(subAreaId, player.getUniqueId()) != null;
     }
 
     /**
@@ -441,10 +439,16 @@ public final class MemberManager {
      * Retrieves the member entry for a specific player in a region.
      */
     public static RegionMember getMemberOfRegion(long regionId, OfflinePlayer player) {
-        return getMembersOfRegion(regionId).stream()
-                .filter(b -> b.getPlayerId().equals(player.getUniqueId()))
-                .findFirst()
-                .orElse(null);
+        return findRegionMember(regionId, player.getUniqueId());
+    }
+
+    private static RegionMember findRegionMember(long regionId, UUID playerId) {
+        for (RegionMember member : Homestead.MEMBER_CACHE.values()) {
+            if (member.getRegionId() == regionId && member.getPlayerId().equals(playerId)) {
+                return member;
+            }
+        }
+        return null;
     }
 
     /**
@@ -458,10 +462,16 @@ public final class MemberManager {
      * Retrieves the member entry for a specific player in a sub-area.
      */
     public static RegionMember getMemberOfSubArea(long subAreaId, OfflinePlayer player) {
-        return getMembersOfSubArea(subAreaId).stream()
-                .filter(b -> b.getPlayerId().equals(player.getUniqueId()))
-                .findFirst()
-                .orElse(null);
+        return findSubAreaMember(subAreaId, player.getUniqueId());
+    }
+
+    private static RegionMember findSubAreaMember(long subAreaId, UUID playerId) {
+        for (RegionMember member : Homestead.MEMBER_CACHE.values()) {
+            if (member.getSubAreaId() == subAreaId && member.getPlayerId().equals(playerId)) {
+                return member;
+            }
+        }
+        return null;
     }
 
 
