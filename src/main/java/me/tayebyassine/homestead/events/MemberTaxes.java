@@ -1,5 +1,7 @@
 package me.tayebyassine.homestead.events;
 
+import me.tayebyassine.homestead.Homestead;
+import me.tayebyassine.homestead.database.Database;
 import me.tayebyassine.homestead.managers.LogManager;
 import me.tayebyassine.homestead.managers.MemberManager;
 import me.tayebyassine.homestead.managers.RegionManager;
@@ -9,6 +11,7 @@ import me.tayebyassine.homestead.util.java.Formatter;
 import me.tayebyassine.homestead.util.java.Placeholder;
 import me.tayebyassine.homestead.util.minecraft.chat.Messages;
 import me.tayebyassine.homestead.util.minecraft.economy.TaxesUtility;
+import me.tayebyassine.homestead.util.minecraft.players.OwedMoney;
 import me.tayebyassine.homestead.util.minecraft.players.PlayerBank;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -22,10 +25,18 @@ public final class MemberTaxes {
      * Trigger event for: Member Taxes.
      */
     public static void trigger() {
+        RegionPass.run(MemberTaxes::pass);
+    }
+
+    private static void pass() {
         for (Region region : RegionManager.getAll()) {
+            if (!Database.acceptsChanges()) {
+                return;
+            }
+
             double amountToPay = region.getTaxes();
 
-            if (amountToPay == 0) {
+            if (amountToPay <= 0) {
                 continue;
             }
 
@@ -43,12 +54,21 @@ public final class MemberTaxes {
                         continue;
                     }
 
-                    if (PlayerBank.get(targetPlayer) >= amountToPay) {
-                        if (!PlayerBank.tryWithdraw(targetPlayer, amountToPay)) {
-                            continue;
+                    boolean hadFunds = PlayerBank.get(targetPlayer) >= amountToPay;
+                    boolean paid = hadFunds && PlayerBank.tryWithdraw(targetPlayer, amountToPay);
+                    if (!paid && (!Homestead.VAULT.isEconomyReady()
+                            || (hadFunds && PlayerBank.get(targetPlayer) >= amountToPay))) {
+                        // A provider refusal is not evidence that the member cannot pay.
+                        continue;
+                    }
+
+                    if (paid) {
+                        // The region is being deleted.
+                        if (!region.addToBank(amountToPay, Double.POSITIVE_INFINITY)) {
+                            OwedMoney.pay(targetPlayer.getUniqueId(), amountToPay);
+                            break;
                         }
 
-                        region.depositBank(amountToPay);
                         member.setTaxesAt(TaxesUtility.getNewTaxesAt());
 
                         if (targetPlayer.isOnline()) {

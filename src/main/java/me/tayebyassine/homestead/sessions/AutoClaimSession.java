@@ -11,7 +11,7 @@ import java.util.UUID;
  */
 public final class AutoClaimSession {
 
-    public static final HashSet<UUID> SESSIONS = new HashSet<>();
+    public static final HashSet<UUID> SESSIONS = new SessionSet<>();
 
     private AutoClaimSession() {
         throw new AssertionError("Uninstantiable class");

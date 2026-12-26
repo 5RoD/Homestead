@@ -13,6 +13,7 @@ import me.tayebyassine.homestead.util.java.Formatter;
 import me.tayebyassine.homestead.util.java.NumberUtils;
 import me.tayebyassine.homestead.util.minecraft.chat.Messages;
 import me.tayebyassine.homestead.util.minecraft.limits.Limits;
+import me.tayebyassine.homestead.util.minecraft.players.OwedMoney;
 import me.tayebyassine.homestead.util.minecraft.players.PlayerBank;
 import me.tayebyassine.homestead.util.minecraft.players.PlayerUtility;
 import org.bukkit.command.CommandSender;
@@ -90,17 +91,24 @@ public final class DepositBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        if ((amount + region.getBank()) >= Limits.getRegionLimit(region, Limits.LimitType.MAX_BANK_DEPOSIT)) {
+        double limit = Limits.getRegionLimit(region, Limits.LimitType.MAX_BANK_DEPOSIT);
+
+        if ((amount + region.getBank()) >= limit) {
             Messages.send(player, "commands.deposit.8");
             return true;
         }
 
         if (!PlayerBank.tryWithdraw(player, amount)) {
-            Messages.send(player, "common.transaction_failed");
+            Messages.send(player, PlayerBank.get(player) < amount ? "commands.deposit.7" : "common.transaction_failed");
             return true;
         }
 
-        region.depositBank(amount);
+        // Another player filled the bank, or the region is being deleted.
+        if (!region.addToBank(amount, limit)) {
+            OwedMoney.pay(player.getUniqueId(), amount);
+            Messages.send(player, "commands.deposit.8");
+            return true;
+        }
 
         Messages.send(player, "commands.deposit.9", Formatter.getBalance(amount), region.getName());
 

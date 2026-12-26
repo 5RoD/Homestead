@@ -11,7 +11,7 @@ import java.util.UUID;
  */
 public final class PrivateChatSession {
 
-    public static final HashSet<UUID> SESSIONS = new HashSet<>();
+    public static final HashSet<UUID> SESSIONS = new SessionSet<>();
 
     private PrivateChatSession() {
         throw new AssertionError("Uninstantiable class");
