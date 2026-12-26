@@ -11,6 +11,7 @@ common:
     - '&cLo siento, pero no tienes permiso para hacer esto.'
     - '&cFlag: &7{flag}&c, Región: &2{region}'
   economy_disabled: '&cLa integración económica está desactivada.'
+  transaction_failed: '&cLa transacción falló. El saldo de la región no ha cambiado.'
   cooldown: '&cEstás en enfriamiento por {0}!'
   cooldown_command: '&c¡Demasiado rápido! Por favor intenta de nuevo en unos segundos.'
   teleport_started: '&7Teletransporte iniciado, no te muevas durante los próximos &33 segundos&7!'

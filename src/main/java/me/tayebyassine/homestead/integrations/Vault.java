@@ -48,14 +48,6 @@ public class Vault {
         if (IS_LEGACY_VAULT_DETECTED) {
             this.legacyVaultProvider = new LegacyVaultProvider(plugin);
         }
-
-        if (vaultUnlockedProvider != null) {
-            this.economy = vaultUnlockedProvider;
-            this.permissions = vaultUnlockedProvider;
-        } else {
-            this.economy = legacyVaultProvider;
-            this.permissions = legacyVaultProvider;
-        }
     }
 
     public static boolean isVaultUnlockedDetected() {
@@ -78,6 +70,7 @@ public class Vault {
             return true;
         }
 
+        economy = null;
         return false;
     }
 
@@ -97,6 +90,7 @@ public class Vault {
             return true;
         }
 
+        permissions = null;
         return false;
     }
 
