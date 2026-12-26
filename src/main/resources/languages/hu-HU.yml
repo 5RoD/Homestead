@@ -11,6 +11,7 @@ common:
     - '&cSajnáljuk, de nincs jogosultságod ehhez.'
     - '&cFlag: &7{flag}&c, Régió: &2{region}'
   economy_disabled: '&cA gazdasági integráció le van tiltva.'
+  transaction_failed: '&cA tranzakció sikertelen. A régió egyenlege nem változott.'
   cooldown: '&cVárakozási időn vagy {0} miatt!'
   cooldown_command: '&cTúl gyors! Kérjük, próbáld újra néhány másodperc múlva.'
   teleport_started: '&7A teleportálás elkezdődött, ne mozogj a következő &33 másodpercig&7!'

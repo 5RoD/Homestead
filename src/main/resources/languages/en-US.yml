@@ -12,6 +12,7 @@ common:
     - "&cFlag: &7{flag}&c, Region: &2{region}"
 
   economy_disabled: "&cEconomy integration is disabled."
+  transaction_failed: "&cThe transaction failed. The region balance has not changed."
 
   cooldown: "&cYou are on cooldown for {0}!"
   cooldown_command: "&cToo fast! Please try again in few seconds."

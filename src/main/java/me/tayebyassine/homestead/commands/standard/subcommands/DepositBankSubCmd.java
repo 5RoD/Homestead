@@ -77,16 +77,15 @@ public final class DepositBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        double amount = amountInput.equalsIgnoreCase("all")
-                ? PlayerBank.get(player)
-                : Double.parseDouble(amountInput);
+        double balance = PlayerBank.get(player);
+        double amount = amountInput.equalsIgnoreCase("all") ? balance : Double.parseDouble(amountInput);
 
         if (!Double.isFinite(amount) || amount <= 0) {
             Messages.send(player, "commands.deposit.6");
             return true;
         }
 
-        if (amount > PlayerBank.get(player)) {
+        if (amount > balance) {
             Messages.send(player, "commands.deposit.7");
             return true;
         }
@@ -96,7 +95,11 @@ public final class DepositBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        PlayerBank.withdraw(player, amount);
+        if (!PlayerBank.tryWithdraw(player, amount)) {
+            Messages.send(player, "common.transaction_failed");
+            return true;
+        }
+
         region.depositBank(amount);
 
         Messages.send(player, "commands.deposit.9", Formatter.getBalance(amount), region.getName());

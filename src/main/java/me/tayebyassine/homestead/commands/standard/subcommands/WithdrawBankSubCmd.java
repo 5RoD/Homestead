@@ -90,7 +90,11 @@ public final class WithdrawBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        PlayerBank.deposit(player, amount);
+        if (!PlayerBank.tryDeposit(player, amount)) {
+            Messages.send(player, "common.transaction_failed");
+            return true;
+        }
+
         region.withdrawBank(amount);
 
         Messages.send(player, "commands.withdraw.8", Formatter.getBalance(amount), region.getName());

@@ -20,18 +20,26 @@ public final class PlayerBank {
     }
 
     public static void deposit(OfflinePlayer player, double amount) {
-        if (!Homestead.VAULT.isEconomyReady()) {
-            return;
+        tryDeposit(player, amount);
+    }
+
+    public static boolean tryDeposit(OfflinePlayer player, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0 || !Homestead.VAULT.isEconomyReady()) {
+            return false;
         }
 
-        Homestead.VAULT.getEconomy().deposit(player, amount);
+        return Homestead.VAULT.getEconomy().deposit(player, amount);
     }
 
     public static void withdraw(OfflinePlayer player, double amount) {
-        if (!Homestead.VAULT.isEconomyReady() || amount <= 0) {
-            return;
+        tryWithdraw(player, amount);
+    }
+
+    public static boolean tryWithdraw(OfflinePlayer player, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0 || !Homestead.VAULT.isEconomyReady()) {
+            return false;
         }
 
-        Homestead.VAULT.getEconomy().withdraw(player, amount);
+        return Homestead.VAULT.getEconomy().withdraw(player, amount);
     }
 }

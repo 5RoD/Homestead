@@ -44,7 +44,10 @@ public final class MemberTaxes {
                     }
 
                     if (PlayerBank.get(targetPlayer) >= amountToPay) {
-                        PlayerBank.withdraw(targetPlayer, amountToPay);
+                        if (!PlayerBank.tryWithdraw(targetPlayer, amountToPay)) {
+                            continue;
+                        }
+
                         region.depositBank(amountToPay);
                         member.setTaxesAt(TaxesUtility.getNewTaxesAt());
 
