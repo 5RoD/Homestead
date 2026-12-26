@@ -1,6 +1,7 @@
 package me.tayebyassine.homestead.util.minecraft.players;
 
 import me.tayebyassine.homestead.Homestead;
+import me.tayebyassine.homestead.logs.Logger;
 import org.bukkit.OfflinePlayer;
 
 public final class PlayerBank {
@@ -24,11 +25,26 @@ public final class PlayerBank {
     }
 
     public static boolean tryDeposit(OfflinePlayer player, double amount) {
-        if (!Double.isFinite(amount) || amount <= 0 || !Homestead.VAULT.isEconomyReady()) {
-            return false;
+        return amount > 0 && depositIfDue(player, amount);
+    }
+
+    /**
+     * Gives money to a player.
+     *
+     * @return {@code true} if the player got the amount
+     */
+    public static boolean depositIfDue(OfflinePlayer player, double amount) {
+        if (amount <= 0) {
+            return true;
         }
 
-        return Homestead.VAULT.getEconomy().deposit(player, amount);
+        try {
+            return player != null && Double.isFinite(amount) && Homestead.VAULT.isEconomyReady()
+                    && Homestead.VAULT.getEconomy().deposit(player, amount);
+        } catch (RuntimeException e) {
+            Logger.error(e);
+            return false;
+        }
     }
 
     public static void withdraw(OfflinePlayer player, double amount) {
@@ -36,10 +52,25 @@ public final class PlayerBank {
     }
 
     public static boolean tryWithdraw(OfflinePlayer player, double amount) {
-        if (!Double.isFinite(amount) || amount <= 0 || !Homestead.VAULT.isEconomyReady()) {
-            return false;
+        return amount > 0 && withdrawIfDue(player, amount);
+    }
+
+    /**
+     * Takes money from a player.
+     *
+     * @return {@code true} if the player paid the amount
+     */
+    public static boolean withdrawIfDue(OfflinePlayer player, double amount) {
+        if (amount <= 0) {
+            return true;
         }
 
-        return Homestead.VAULT.getEconomy().withdraw(player, amount);
+        try {
+            return player != null && Double.isFinite(amount) && Homestead.VAULT.isEconomyReady()
+                    && Homestead.VAULT.getEconomy().withdraw(player, amount);
+        } catch (RuntimeException e) {
+            Logger.error(e);
+            return false;
+        }
     }
 }

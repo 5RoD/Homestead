@@ -67,9 +67,8 @@ public final class SeRent {
         try {
             UUID playerId = null;
             if (!split[0].equals("null")) {
+                // Also one whom nobody knows at the moment.
                 playerId = UUID.fromString(split[0]);
-
-                if (INSTANCE.getOfflinePlayerSync(playerId) == null) return new SeRent();
             }
 
             long duration = Long.parseLong(split[1]);
@@ -104,14 +103,23 @@ public final class SeRent {
         this.renterId = renterId;
     }
 
-    /**
-     * Clears renter-specific fields while preserving owner configuration (price, duration, deposit).
-     */
     public void clearRenter() {
+        clearAndGetRenter();
+    }
+
+    /**
+     * Clears renter-specific fields while preserving owner configuration (price, duration, deposit); returns
+     * the renter who was removed, or {@code null} if there was none.
+     */
+    public synchronized UUID clearAndGetRenter() {
+        UUID renter = renterId;
+
         this.renterId = null;
         this.startedAt = 0L;
         this.untilAt = -1L;
         this.noticeToVacate = null;
+
+        return renter;
     }
 
     /**

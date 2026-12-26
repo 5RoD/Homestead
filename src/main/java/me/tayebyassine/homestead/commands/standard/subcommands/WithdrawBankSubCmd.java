@@ -12,6 +12,7 @@ import me.tayebyassine.homestead.sessions.TargetRegionSession;
 import me.tayebyassine.homestead.util.java.Formatter;
 import me.tayebyassine.homestead.util.java.NumberUtils;
 import me.tayebyassine.homestead.util.minecraft.chat.Messages;
+import me.tayebyassine.homestead.util.minecraft.players.OwedMoney;
 import me.tayebyassine.homestead.util.minecraft.players.PlayerBank;
 import me.tayebyassine.homestead.util.minecraft.players.PlayerUtility;
 import org.bukkit.command.CommandSender;
@@ -76,8 +77,11 @@ public final class WithdrawBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        double amount = amountInput.equalsIgnoreCase("all")
-                ? region.getBank()
+        boolean all = amountInput.equalsIgnoreCase("all");
+
+        // The money leaves the bank before the player gets it.
+        double amount = all
+                ? region.takeFromBank(Double.POSITIVE_INFINITY)
                 : Double.parseDouble(amountInput);
 
         if (!Double.isFinite(amount) || amount <= 0) {
@@ -85,17 +89,20 @@ public final class WithdrawBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        if (amount > region.getBank()) {
+        if (!all && !region.payFromBank(amount)) {
             Messages.send(player, "commands.withdraw.7");
             return true;
         }
 
         if (!PlayerBank.tryDeposit(player, amount)) {
-            Messages.send(player, "common.transaction_failed");
+            // The bank is closed: what it had belongs to the owner.
+            if (!region.addToBank(amount, Double.POSITIVE_INFINITY)) {
+                OwedMoney.pay(region.getOwnerId(), amount);
+            }
+
+            Messages.send(player, "commands.withdraw.9");
             return true;
         }
-
-        region.withdrawBank(amount);
 
         Messages.send(player, "commands.withdraw.8", Formatter.getBalance(amount), region.getName());
 
