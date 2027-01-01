@@ -155,10 +155,12 @@ public final class ConfigFile extends ResourceFile {
         return getString("player-input.type");
     }
 
+    private final java.util.concurrent.ConcurrentHashMap<String, String> placeholderDefaults = new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
      * Returns the PlaceholderAPI default shown when no region context is available.
      */
     public String getPlaceholderDefault(String key) {
-        return getString("placeholderapi.default." + key);
+        return placeholderDefaults.computeIfAbsent(key, k -> getString("placeholderapi.default." + k));
     }
 }

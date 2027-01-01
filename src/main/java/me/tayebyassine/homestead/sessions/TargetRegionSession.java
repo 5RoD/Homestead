@@ -26,8 +26,22 @@ import java.util.UUID;
 public final class TargetRegionSession {
 
     public static final HashMap<UUID, Long> SESSIONS = new SessionMap<>();
+    /**
+     * Model #54C: separate negative-lookup cache for players with no PDC target session after DB import.
+     * Kept outside {@link #SESSIONS} so {@code SESSIONS.containsKey(uuid)} semantics stay 100% unchanged.
+     */
+    private static final java.util.Set<UUID> NO_SESSION_CACHE = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Random random = new Random();
-    private static final NamespacedKey PDC_KEY = new NamespacedKey(Homestead.getInstance(), "target-region");
+    private static volatile NamespacedKey pdcKey;
+
+    private static NamespacedKey getPdcKey() {
+        NamespacedKey k = pdcKey;
+        if (k == null) {
+            k = new NamespacedKey(Homestead.getInstance(), "target-region");
+            pdcKey = k;
+        }
+        return k;
+    }
 
     private TargetRegionSession() {
         throw new AssertionError("Uninstantiable class");
@@ -54,24 +68,54 @@ public final class TargetRegionSession {
         }
     }
 
+    /** Package-private helper for {@link SessionMap} direct mutations. */
+    static void clearNegativeSessionObj(Object key) {
+        if (key instanceof UUID u && !NO_SESSION_CACHE.isEmpty()) {
+            NO_SESSION_CACHE.remove(u);
+        }
+    }
+
+    /** Clears a cached negative-session entry for {@code playerId}. */
+    public static void clearNegativeSession(UUID playerId) {
+        if (playerId != null && !NO_SESSION_CACHE.isEmpty()) {
+            NO_SESSION_CACHE.remove(playerId);
+        }
+    }
+
+    /** Clears all cached negative-session entries (e.g., on region cache mutation or bulk import). */
+    public static void clearAllNegativeSessions() {
+        if (!NO_SESSION_CACHE.isEmpty()) {
+            NO_SESSION_CACHE.clear();
+        }
+    }
+
     /**
      * Returns the target region for the given player.
      */
     public static Region getRegion(OfflinePlayer player) {
-        Long session = SESSIONS.get(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        Long session = SESSIONS.get(uuid);
 
-        if (session == null) {
-            Long persisted = loadFromPersistentData(player);
+        if (session == null && !NO_SESSION_CACHE.contains(uuid)) {
+            Player online = player.getPlayer();
 
-            if (persisted != null) {
-                session = persisted;
-                SESSIONS.put(player.getUniqueId(), persisted);
+            if (online != null) {
+                Long persisted = online.getPersistentDataContainer().get(getPdcKey(), PersistentDataType.LONG);
+
+                if (persisted != null) {
+                    session = persisted;
+                    SESSIONS.put(uuid, persisted);
+                } else if (Database.isImported() && NO_SESSION_CACHE.size() < 8192) {
+                    // Model #54C: cache PDC absence ONLY when the online player's PDC was actually inspected
+                    // AND Database.isImported() == true; bounded to 8192 entries and cleared on mutations.
+                    NO_SESSION_CACHE.add(uuid);
+                }
             }
         }
 
         long regionId = session == null ? -1L : session;
 
-        Region region = RegionManager.findRegion(regionId);
+        Region region = regionId > 0L ? RegionManager.findRegion(regionId) : null;
 
         // Access may have ended since the target was set.
         if (region != null && !PlayerUtility.belongsToRegion(region, player)) {
@@ -79,7 +123,7 @@ public final class TargetRegionSession {
         }
 
         // Never choose another one while the regions are still being loaded.
-        if (region == null && Database.isImported() && Resources.<RegionsFile>get(ResourceType.Regions).isAutoSetTargetRegion() && player.isOnline() && !RegionManager.getRegionsOwnedByPlayer(player).isEmpty()) {
+        if (region == null && Database.isImported() && Resources.<RegionsFile>get(ResourceType.Regions).isAutoSetTargetRegion() && player.isOnline() && RegionManager.hasRegionsOwnedByPlayer(uuid)) {
             randomizeRegion((Player) player);
 
             return getRegion(player);
@@ -133,10 +177,12 @@ public final class TargetRegionSession {
      */
     public static void removeSession(Player player) {
         SESSIONS.remove(player.getUniqueId());
+        NO_SESSION_CACHE.remove(player.getUniqueId());
         saveToPersistentData(player, null);
     }
 
     private static void putSession(OfflinePlayer player, Long regionId) {
+        NO_SESSION_CACHE.remove(player.getUniqueId());
         if (regionId == null) {
             SESSIONS.remove(player.getUniqueId());
         } else {
@@ -146,6 +192,7 @@ public final class TargetRegionSession {
     }
 
     private static void putSessionIfAbsent(OfflinePlayer player, long regionId) {
+        NO_SESSION_CACHE.remove(player.getUniqueId());
         if (SESSIONS.putIfAbsent(player.getUniqueId(), regionId) == null) {
             saveToPersistentData(player, regionId);
         }
@@ -158,9 +205,9 @@ public final class TargetRegionSession {
         PersistentDataContainer pdc = online.getPersistentDataContainer();
 
         if (regionId == null || regionId <= 0) {
-            pdc.remove(PDC_KEY);
+            pdc.remove(getPdcKey());
         } else {
-            pdc.set(PDC_KEY, PersistentDataType.LONG, regionId);
+            pdc.set(getPdcKey(), PersistentDataType.LONG, regionId);
         }
     }
 
@@ -168,6 +215,6 @@ public final class TargetRegionSession {
         Player online = player.getPlayer();
         if (online == null) return null;
 
-        return online.getPersistentDataContainer().get(PDC_KEY, PersistentDataType.LONG);
+        return online.getPersistentDataContainer().get(getPdcKey(), PersistentDataType.LONG);
     }
 }

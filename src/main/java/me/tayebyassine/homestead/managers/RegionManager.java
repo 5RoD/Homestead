@@ -409,13 +409,16 @@ public final class RegionManager {
         return getRegionsOwnedByPlayer(player.getUniqueId());
     }
 
+    /** O(1) zero-allocation check for whether {@code ownerId} owns at least one region. */
+    public static boolean hasRegionsOwnedByPlayer(UUID ownerId) {
+        return Homestead.REGION_CACHE.hasRegionsOwnedBy(ownerId);
+    }
+
     /**
      * Supplies every region whose owner matches the given UUID.
      */
     public static List<Region> getRegionsOwnedByPlayer(UUID ownerId) {
-        return getAll().stream()
-                .filter(r -> r.getOwnerId().equals(ownerId))
-                .collect(Collectors.toList());
+        return Homestead.REGION_CACHE.getRegionsOwnedBy(ownerId);
     }
 
     /**

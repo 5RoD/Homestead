@@ -51,18 +51,34 @@ public final class PlaceholderAPI extends PlaceholderExpansion {
         return true;
     }
 
+    private static String toLowerFast(String s) {
+        for (int i = 0, len = s.length(); i < len; i++) {
+            char c = s.charAt(i);
+            if (c >= 'A' && c <= 'Z') {
+                return s.toLowerCase(java.util.Locale.ROOT);
+            }
+        }
+        return s;
+    }
+
     @Override
     public String onPlaceholderRequest(Player player, @NotNull String params) {
         if (player == null) {
             return "";
         }
 
-        Region region = TargetRegionSession.getRegion(player);
-        Location location = player.getLocation();
-        Chunk chunk = location.getChunk();
-        Region currentRegion = ChunkManager.getRegionOwnsTheChunk(chunk);
+        final String key = toLowerFast(params);
+        if ("region_current".equals(key)) {
+            Region currentRegion = ChunkManager.getRegionOwnsTheChunk(player.getLocation().getChunk());
+            if (currentRegion == null) {
+                return Resources.<ConfigFile>get(ResourceType.Config).getPlaceholderDefault("region_current");
+            }
+            return currentRegion.getName();
+        }
 
-        return switch (params.toLowerCase()) {
+        Region region = TargetRegionSession.getRegion(player);
+
+        return switch (key) {
             case "region_bank" -> {
                 if (region == null) {
                     yield Resources.<ConfigFile>get(ResourceType.Config).getPlaceholderDefault("region_bank");
@@ -125,13 +141,6 @@ public final class PlaceholderAPI extends PlaceholderExpansion {
                 }
 
                 yield String.valueOf(Limits.getRegionLimit(region, Limits.LimitType.SUBAREAS_PER_REGION));
-            }
-            case "region_current" -> {
-                if (currentRegion == null) {
-                    yield Resources.<ConfigFile>get(ResourceType.Config).getPlaceholderDefault("region_current");
-                }
-
-                yield currentRegion.getName();
             }
             case "upkeep_amount" -> {
                 if (region == null || !Resources.<RegionsFile>get(ResourceType.Regions).isUpkeepEnabled()) {

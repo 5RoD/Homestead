@@ -13,8 +13,19 @@ import java.util.Map;
  */
 public final class RegionsFile extends ResourceFile {
 
+    private final boolean subAreasEnabled;
+    private final boolean taxesEnabled;
+    private final boolean upkeepEnabled;
+    private final boolean warsEnabled;
+    private final boolean autoSetTargetRegion;
+
     public RegionsFile(File file) throws FileNotFoundException {
         super(file);
+        this.subAreasEnabled = getBoolean("sub-areas.enabled");
+        this.taxesEnabled = getBoolean("taxes.enabled");
+        this.upkeepEnabled = getBoolean("upkeep.enabled");
+        this.warsEnabled = getBoolean("wars.enabled");
+        this.autoSetTargetRegion = getBoolean("autoset-target-region");
     }
 
     /**
@@ -182,7 +193,7 @@ public final class RegionsFile extends ResourceFile {
      * Returns whether the sub-area system is enabled.
      */
     public boolean isSubAreasEnabled() {
-        return getBoolean("sub-areas.enabled");
+        return subAreasEnabled;
     }
 
     /**
@@ -315,7 +326,7 @@ public final class RegionsFile extends ResourceFile {
      * Returns whether the member-tax system is enabled.
      */
     public boolean isTaxesEnabled() {
-        return getBoolean("taxes.enabled");
+        return taxesEnabled;
     }
 
     /**
@@ -343,7 +354,7 @@ public final class RegionsFile extends ResourceFile {
      * Returns whether the upkeep (region-cost) system is enabled.
      */
     public boolean isUpkeepEnabled() {
-        return getBoolean("upkeep.enabled");
+        return upkeepEnabled;
     }
 
     /**
@@ -371,7 +382,7 @@ public final class RegionsFile extends ResourceFile {
      * Returns whether the war system is enabled.
      */
     public boolean isWarsEnabled() {
-        return getBoolean("wars.enabled");
+        return warsEnabled;
     }
 
     /**
@@ -532,7 +543,7 @@ public final class RegionsFile extends ResourceFile {
      * Whether the target-region session should be automatically set when a player enters a region.
      */
     public boolean isAutoSetTargetRegion() {
-        return getBoolean("autoset-target-region");
+        return autoSetTargetRegion;
     }
 
     /**
