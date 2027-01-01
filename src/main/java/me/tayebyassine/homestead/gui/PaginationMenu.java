@@ -203,7 +203,7 @@ public class PaginationMenu implements Listener {
 
     private Inventory createPage(int page) {
         Inventory inv = Bukkit.createInventory(null, size,
-                ColorTranslator.translate(Formatter.formatPaginationMenuTitle(title, page + 1, getTotalPages())));
+                ColorTranslator.translate(Formatter.formatPaginationMenuTitle(title, page + 1, Math.max(1, getTotalPages()))));
 
         int buttonsPerPage = getButtonsPerPage();
         int start = page * buttonsPerPage;

@@ -36,6 +36,15 @@ public final class RegionsFile extends ResourceFile {
     }
 
     /**
+     * How many logs a region keeps. The oldest ones are deleted first.
+     *
+     * @return the number of logs, 0 or less for no limit
+     */
+    public int getMaxLogs() {
+        return getInt("max-logs", 500);
+    }
+
+    /**
      * Returns whether trust acceptance is skipped.
      */
     public boolean isInstantTrustSystemEnabled() {

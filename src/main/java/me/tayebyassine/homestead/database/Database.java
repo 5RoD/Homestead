@@ -4,7 +4,7 @@ import com.j256.ormlite.dao.Dao;
 import com.j256.ormlite.dao.DaoManager;
 import com.j256.ormlite.db.DatabaseType;
 import com.j256.ormlite.jdbc.DataSourceConnectionSource;
-import com.j256.ormlite.jdbc.JdbcConnectionSource;
+import com.j256.ormlite.jdbc.JdbcPooledConnectionSource;
 import com.j256.ormlite.jdbc.db.MariaDbDatabaseType;
 import com.j256.ormlite.jdbc.db.MysqlDatabaseType;
 import com.j256.ormlite.jdbc.db.PostgresDatabaseType;
@@ -673,11 +673,21 @@ public final class Database {
             return new DataSourceConnectionSource(dataSource, databaseType());
         }
 
-        if (username == null || username.isBlank()) {
-            return new JdbcConnectionSource(jdbcUrl, databaseType());
-        }
+        return pooledConnectionSource(jdbcUrl, username, password, databaseType());
+    }
 
-        return new JdbcConnectionSource(jdbcUrl, username, password, databaseType());
+    /**
+     * A source that tests a connection before it hands it out again, and opens a new one when the old
+     * one was closed meanwhile (the server restarted, or dropped it while idle). A single cached
+     * connection would fail every later operation with "Connection has already been closed".
+     */
+    static JdbcPooledConnectionSource pooledConnectionSource(String jdbcUrl, String username, String password,
+                                                             DatabaseType type) throws SQLException {
+        JdbcPooledConnectionSource source = username == null || username.isBlank()
+                ? new JdbcPooledConnectionSource(jdbcUrl, type)
+                : new JdbcPooledConnectionSource(jdbcUrl, username, password, type);
+        source.setTestBeforeGet(true);
+        return source;
     }
 
     private DatabaseType databaseType() {

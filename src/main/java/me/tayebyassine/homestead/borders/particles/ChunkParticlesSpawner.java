@@ -12,6 +12,7 @@ import me.tayebyassine.homestead.resources.files.RegionsFile;
 import me.tayebyassine.homestead.util.minecraft.threads.TaskHandle;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
+import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Particle.DustOptions;
 import org.bukkit.World;
@@ -197,13 +198,14 @@ public final class ChunkParticlesSpawner {
      * Spawns dust particles along a chunk edge.
      */
     private void spawnEdgeParticles(int minX, int minZ, double yOffset, DustOptions dustOptions, Direction direction) {
+        Location eyes = player.getEyeLocation();
         if (direction == Direction.NORTH || direction == Direction.SOUTH) {
             for (int x = minX; x < minX + 16; x++) {
-                player.spawnParticle(Particle.DUST, x + 0.5, yOffset, minZ + 0.5, 1, dustOptions);
+                player.spawnParticle(Particle.DUST, x + 0.5, yOffset, minZ + 0.5, 1, NearDust.at(eyes, x + 0.5, yOffset, minZ + 0.5, dustOptions));
             }
         } else {
             for (int z = minZ; z < minZ + 16; z++) {
-                player.spawnParticle(Particle.DUST, minX + 0.5, yOffset, z + 0.5, 1, dustOptions);
+                player.spawnParticle(Particle.DUST, minX + 0.5, yOffset, z + 0.5, 1, NearDust.at(eyes, minX + 0.5, yOffset, z + 0.5, dustOptions));
             }
         }
     }

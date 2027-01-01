@@ -1,6 +1,7 @@
 package me.tayebyassine.homestead.commands.operator.subcommands;
 
 import me.tayebyassine.homestead.Homestead;
+import me.tayebyassine.homestead.api.events.region.RegionOwnerUpdateEvent;
 import me.tayebyassine.homestead.commands.CommandSenderType;
 import me.tayebyassine.homestead.commands.SubCommandBuilder;
 import me.tayebyassine.homestead.managers.*;
@@ -66,7 +67,11 @@ public final class TransferOwnershipSubCmd extends SubCommandBuilder {
             MemberManager.removeMemberFromSubArea(target, subArea);
         }
 
+        final OfflinePlayer oldOwner = region.getOwner();
+
         region.setOwner(target);
+
+        Homestead.callEvent(new RegionOwnerUpdateEvent(region, oldOwner, target));
 
         Messages.send(player, "commands.op_transfer.4");
 

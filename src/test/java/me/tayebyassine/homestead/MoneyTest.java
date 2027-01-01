@@ -380,6 +380,30 @@ class MoneyTest extends LandFixture {
         assertTrue(told, "the command says why");
     }
 
+    /** Another plugin may know that a chunk cost nothing (a land item claims it for free): then nothing comes back for it. */
+    @Test
+    void whatCostNothingGivesNothingBack() {
+        Mockito.when(config.getChunkPrice()).thenReturn(5.0);
+        for (Runnable unclaim : List.<Runnable>of(this::unclaims, this::unclaimsInMenu)) {
+            for (double[] refund : new double[][]{{0, 0}, {-3, 0}, {Double.NaN, 0}, {Double.POSITIVE_INFINITY, 0}, {2, 2}}) {
+                balances.clear();
+                if (!ChunkManager.isChunkClaimed(chunk(OWN))) assertNull(ChunkManager.claimChunk(region, chunk(OWN)));
+                int[] asked = {0};
+                onEvent(event -> {
+                    if (!(event instanceof me.tayebyassine.homestead.api.events.chunk.ChunkUnclaimEvent given)) return;
+                    assertEquals(5, given.getRefund(), "the price, before anyone changes it");
+                    given.setRefund(refund[0]);
+                    asked[0]++;
+                });
+                unclaim.run();
+                assertEquals(1, asked[0]);
+                assertFalse(ChunkManager.isChunkClaimed(chunk(OWN)));
+                assertEquals(refund[1], balance(owner), "refund " + refund[0]);
+            }
+        }
+        assertEquals(0, new me.tayebyassine.homestead.api.events.chunk.ChunkUnclaimEvent(region, chunk(OWN)).getRefund());
+    }
+
     @Test
     void whoIsSecondIsToldThatNobodyHasTheChunk() {
         Mockito.when(owner.getLocation()).thenAnswer(call -> at(OWN));

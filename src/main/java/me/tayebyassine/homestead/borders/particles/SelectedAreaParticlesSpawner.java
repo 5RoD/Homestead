@@ -151,7 +151,7 @@ public final class SelectedAreaParticlesSpawner {
      */
     private void spawnDustParticle(int x, int y, int z, DustOptions dustOptions) {
         Location location = new Location(player.getWorld(), x + 0.5, y + 0.5, z + 0.5);
-        player.spawnParticle(Particle.DUST, location, 1, dustOptions);
+        player.spawnParticle(Particle.DUST, location, 1, NearDust.at(player.getEyeLocation(), x + 0.5, y + 0.5, z + 0.5, dustOptions));
     }
 
     /**

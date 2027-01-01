@@ -23,6 +23,11 @@ welcome-message:
 # true = Yes, false = No
 log-private-chat: true
 
+# Logs Per Region
+# How many logs (joins, claims, mails, ...) a region keeps. The oldest ones are deleted first.
+# All logs are kept in memory, 0 = no limit
+max-logs: 500
+
 # Adjacent Chunks Requirement
 # Force all claimed chunks to be connected (no scattered claims)
 # Disable for multi-location builds (bases + farms)

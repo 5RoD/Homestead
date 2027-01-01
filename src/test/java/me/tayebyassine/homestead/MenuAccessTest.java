@@ -230,6 +230,15 @@ class MenuAccessTest {
         assertNull(InventoryManager.getMenu(stranger));
     }
 
+    @Test
+    void anEmptyListShowsPageOneOfOne() {
+        assertTrue(BanManager.getBansOfRegion(region).isEmpty());
+        InventoryManager.unregister(owner);
+        new BannedPlayersMenu(owner, region);
+        assertNotNull(InventoryManager.getMenu(owner));
+        fake(Formatter.class).verify(() -> Formatter.formatPaginationMenuTitle(Mockito.anyString(), Mockito.eq(1), Mockito.eq(1)));
+    }
+
     private void click(Player player, int slot, ClickType type) {
         Object menu = InventoryManager.getMenu(player);
         assertNotNull(menu);

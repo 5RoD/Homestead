@@ -107,6 +107,10 @@ public class Homestead extends JavaPlugin {
     private static final int[] RETRY_SECONDS = {10, 30};
     private int failedExports = 0;
 
+    // Whether the failure of an export, or of a reconnect, was logged already. Guarded by STORING.
+    private boolean exportFailureLogged = false;
+    private boolean reconnectFailureLogged = false;
+
     /**
      * Returns the snowflake ID generator used for unique region, chunk, and sub-area identifiers.
      */
@@ -840,21 +844,34 @@ public class Homestead extends JavaPlugin {
             }
 
             try {
+                LogManager.deleteOldLogs(Resources.<RegionsFile>get(ResourceType.Regions).getMaxLogs());
+
                 Homestead.DATABASE.exportFromCache();
                 ProtectionMode.clearManualOverride();
 
                 Database.setExportFailing(false);
                 failedExports = 0;
                 ProtectionMode.endAutomatic();
+
+                if (exportFailureLogged) {
+                    exportFailureLogged = false;
+                    Logger.info("The data is stored in the database again.");
+                }
             } catch (Exception | Error e) {
                 // The plugin was disabled while this run was waiting.
                 if (!isEnabled()) {
                     return;
                 }
 
-                Logger.error("A critical database error occurred while exporting data. The plugin will NOT be disabled.");
-                Logger.error("The plugin will enter protection mode to keep all claims safe from griefing and land theft.");
-                Logger.error(e);
+                // Once for each outage: later failures of the same outage only in the debug log.
+                if (exportFailureLogged) {
+                    Logger.debug("The export failed again: " + e);
+                } else {
+                    exportFailureLogged = true;
+                    Logger.error("A critical database error occurred while exporting data. The plugin will NOT be disabled.");
+                    Logger.error("The plugin will enter protection mode to keep all claims safe from griefing and land theft.");
+                    Logger.error(e);
+                }
 
                 Database.setExportFailing(true);
                 ProtectionMode.enable();
@@ -887,6 +904,7 @@ public class Homestead extends JavaPlugin {
 
             boolean firstImport = Database.reconnect(provider);
 
+            reconnectFailureLogged = false;
             Logger.info("Database connection re-established successfully.");
 
             if (firstImport) {
@@ -894,7 +912,12 @@ public class Homestead extends JavaPlugin {
                 ProtectionMode.endAutomatic();
             }
         } catch (Exception e) {
-            Logger.error("Unable to re-establish the database connection. The plugin will remain in protection mode and retry on the next cycle.");
+            if (reconnectFailureLogged) {
+                Logger.debug("Unable to re-establish the database connection: " + e);
+            } else {
+                reconnectFailureLogged = true;
+                Logger.error("Unable to re-establish the database connection. The plugin will remain in protection mode and retry on the next cycle.");
+            }
         }
     }
 

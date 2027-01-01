@@ -81,7 +81,8 @@ public final class UnclaimCommand extends CommandBuilder {
             return true;
         }
 
-        ChunkUnclaimEvent unclaimEvent = new ChunkUnclaimEvent(region, chunk);
+        double defaultRefund = Resources.<RegionsFile>get(ResourceType.Regions).getChunkPrice();
+        ChunkUnclaimEvent unclaimEvent = new ChunkUnclaimEvent(region, chunk, defaultRefund);
         Homestead.callEvent(unclaimEvent);
         if (unclaimEvent.isCancelled()) return true;
 
@@ -90,13 +91,13 @@ public final class UnclaimCommand extends CommandBuilder {
         ChunkManager.Error error = ChunkManager.unclaimChunk(region, chunk);
 
         if (error == null) {
-            double chunkPrice = Resources.<RegionsFile>get(ResourceType.Regions).getChunkPrice();
+            double refund = unclaimEvent.getRefund();
 
-            if (chunkPrice > 0) {
-                OwedMoney.pay(region.getOwnerId(), chunkPrice);
+            if (refund > 0) {
+                OwedMoney.pay(region.getOwnerId(), refund);
             }
 
-            Messages.send(player, "commands.unclaim.5", region.getName(), Formatter.getBalance(chunkPrice));
+            Messages.send(player, "commands.unclaim.5", region.getName(), Formatter.getBalance(refund));
 
             LogManager.addLog(region, player, LogManager.PredefinedLog.UNCLAIM_CHUNK);
 

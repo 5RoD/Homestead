@@ -47,13 +47,18 @@ public final class PlayerAutoClaimListener implements Listener {
 
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent event) {
+        if (AutoClaimSession.SESSIONS.isEmpty()) {
+            return;
+        }
+
         Player player = event.getPlayer();
-        Location location = player.getLocation();
-        Chunk currentChunk = location.getChunk();
 
         if (!AutoClaimSession.hasSession(player)) {
             return;
         }
+
+        Location location = player.getLocation();
+        Chunk currentChunk = location.getChunk();
 
         Chunk lastChunk = lastChunks.get(player.getUniqueId());
         if (!currentChunk.equals(lastChunk)) {

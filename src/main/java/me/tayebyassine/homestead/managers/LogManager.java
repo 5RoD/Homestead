@@ -13,7 +13,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -386,6 +388,38 @@ public final class LogManager {
             deleteLog(id);
         }
         return toRemove.size();
+    }
+
+    /**
+     * Keeps the newest logs of every region and deletes the older ones. All logs are in memory,
+     * so without this they grow for as long as a region exists.
+     *
+     * @param max how many logs a region keeps; 0 or less keeps all of them
+     * @return the number of logs deleted
+     */
+    public static int deleteOldLogs(int max) {
+        if (max <= 0) {
+            return 0;
+        }
+
+        Map<Long, List<RegionLog>> regions = new HashMap<>();
+        for (RegionLog log : Homestead.LOG_CACHE.getAll()) {
+            regions.computeIfAbsent(log.getRegionId(), id -> new ArrayList<>()).add(log);
+        }
+
+        int deleted = 0;
+        for (List<RegionLog> logs : regions.values()) {
+            if (logs.size() <= max) {
+                continue;
+            }
+
+            logs.sort(Comparator.comparingLong(RegionLog::getSentAt).thenComparingLong(RegionLog::getUniqueId));
+            for (RegionLog log : logs.subList(0, logs.size() - max)) {
+                deleteLog(log);
+                deleted++;
+            }
+        }
+        return deleted;
     }
 
     public enum PredefinedLog {

@@ -2,6 +2,7 @@ package me.tayebyassine.homestead.database;
 
 import me.tayebyassine.homestead.Fixture;
 import me.tayebyassine.homestead.Homestead;
+import me.tayebyassine.homestead.managers.LogManager;
 import me.tayebyassine.homestead.models.*;
 import me.tayebyassine.homestead.models.serialize.SeBlock;
 import me.tayebyassine.homestead.models.serialize.SeRent;
@@ -545,6 +546,37 @@ class DatabaseImportTest {
         Homestead.LOG_CACHE.clear();
         database.exportFromCache();
         assertEquals(2, count("region_logs"));
+    }
+
+    @Test
+    void aRegionKeepsItsNewestLogs() throws Exception {
+        Database database = Database.open(this::database, null);
+        for (int i = 0; i < 20; i++) {
+            // The later a log, the lower its id: the time decides, not the id.
+            Homestead.LOG_CACHE.putOrUpdate(new RegionLog(10020 - i, 1000L, "author", "message", 100 + i, i % 2 == 0));
+        }
+        database.exportFromCache();
+        assertEquals(22, count("region_logs"));
+
+        assertEquals(0, LogManager.deleteOldLogs(0));
+        assertEquals(0, LogManager.deleteOldLogs(21));
+        assertEquals(16, LogManager.deleteOldLogs(5));
+        assertEquals(List.of(119L, 118L, 117L, 116L, 115L), LogManager.getLogs(1000L).stream().map(RegionLog::getSentAt).toList());
+        assertEquals(1, LogManager.getLogs(2000L).size());
+
+        database.exportFromCache();
+        assertEquals(6, count("region_logs"));
+        assertEquals("115", text("SELECT MIN(sentAt) FROM region_logs WHERE regionId = 1000"));
+    }
+
+    @Test
+    void ofLogsOfTheSameTimeTheLatestIdsStay() {
+        for (long id = 10000; id < 10006; id++) {
+            Homestead.LOG_CACHE.putOrUpdate(new RegionLog(id, 5000L, "author", "message", 7, false));
+        }
+        assertEquals(4, LogManager.deleteOldLogs(2));
+        assertEquals(java.util.Set.of(10004L, 10005L),
+                LogManager.getLogs(5000L).stream().map(RegionLog::getUniqueId).collect(java.util.stream.Collectors.toSet()));
     }
 
     private static List<String> errors(Executable task) throws Throwable {

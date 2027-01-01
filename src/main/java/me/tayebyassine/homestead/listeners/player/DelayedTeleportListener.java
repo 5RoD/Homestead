@@ -18,14 +18,18 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public final class DelayedTeleportListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        boolean cancelOnMove = Resources.<RegionsFile>get(ResourceType.Regions).isDelayedTeleportCancelOnMove();
-        if (!cancelOnMove) {
+        if (DelayedTeleport.tasks.isEmpty()) {
             return;
         }
 
         Player player = event.getPlayer();
 
         if (!DelayedTeleport.tasks.containsKey(player.getUniqueId())) {
+            return;
+        }
+
+        boolean cancelOnMove = Resources.<RegionsFile>get(ResourceType.Regions).isDelayedTeleportCancelOnMove();
+        if (!cancelOnMove) {
             return;
         }
 

@@ -16,10 +16,24 @@ public class ChunkUnclaimEvent extends APIEvent implements Cancellable {
     private final Region region;
     private final Chunk chunk;
     private boolean cancelled = false;
+    private double refund;
 
     public ChunkUnclaimEvent(@NotNull Region region, @NotNull Chunk chunk) {
+        this(region, chunk, 0.0);
+    }
+
+    public ChunkUnclaimEvent(@NotNull Region region, @NotNull Chunk chunk, double refund) {
         this.region = region;
         this.chunk = chunk;
+        setRefund(refund);
+    }
+
+    public double getRefund() {
+        return refund;
+    }
+
+    public void setRefund(double refund) {
+        this.refund = (refund > 0.0 && Double.isFinite(refund)) ? refund : 0.0;
     }
 
     public static HandlerList getHandlerList() {

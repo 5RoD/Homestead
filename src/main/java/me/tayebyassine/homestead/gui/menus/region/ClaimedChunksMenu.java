@@ -195,13 +195,14 @@ public final class ClaimedChunksMenu {
 
             Cooldown.startCooldown(player, Cooldown.Type.REGION_CHUNK_UNCLAIM);
 
-            ChunkUnclaimEvent unclaimEvent = new ChunkUnclaimEvent(region, bukkitChunk);
+            double defaultRefund = Resources.<RegionsFile>get(ResourceType.Regions).getChunkPrice();
+            ChunkUnclaimEvent unclaimEvent = new ChunkUnclaimEvent(region, bukkitChunk, defaultRefund);
             Homestead.callEvent(unclaimEvent);
             if (unclaimEvent.isCancelled()) return;
 
             if (ChunkManager.unclaimChunk(region.getUniqueId(), bukkitChunk) == null) {
-                double chunkPrice = Resources.<RegionsFile>get(ResourceType.Regions).getChunkPrice();
-                if (chunkPrice > 0) OwedMoney.pay(region.getOwnerId(), chunkPrice);
+                double refund = unclaimEvent.getRefund();
+                if (refund > 0) OwedMoney.pay(region.getOwnerId(), refund);
             }
 
             Homestead.getInstance().runPlayerTask(player, () -> {

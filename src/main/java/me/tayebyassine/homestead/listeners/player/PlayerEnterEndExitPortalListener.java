@@ -36,7 +36,9 @@ public final class PlayerEnterEndExitPortalListener implements Listener {
         Player player = event.getPlayer();
 
         if (player.getWorld().getEnvironment() != World.Environment.THE_END) {
-            LAST_LOCATIONS.remove(player.getUniqueId());
+            if (!LAST_LOCATIONS.isEmpty()) {
+                LAST_LOCATIONS.remove(player.getUniqueId());
+            }
             return;
         }
 
