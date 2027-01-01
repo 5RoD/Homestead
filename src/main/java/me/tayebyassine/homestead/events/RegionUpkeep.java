@@ -5,6 +5,9 @@ import me.tayebyassine.homestead.managers.ChunkManager;
 import me.tayebyassine.homestead.managers.RegionManager;
 import me.tayebyassine.homestead.managers.WarManager;
 import me.tayebyassine.homestead.models.Region;
+import me.tayebyassine.homestead.resources.ResourceType;
+import me.tayebyassine.homestead.resources.Resources;
+import me.tayebyassine.homestead.resources.files.RegionsFile;
 import me.tayebyassine.homestead.util.java.Formatter;
 import me.tayebyassine.homestead.util.java.Placeholder;
 import me.tayebyassine.homestead.util.minecraft.chat.Messages;
@@ -24,22 +27,29 @@ public final class RegionUpkeep {
         RegionPass.run(RegionUpkeep::pass);
     }
 
+    /**
+     * The land of a region in a war that cannot pay waits one upkeep period after the due date at most.
+     * The due date moves only when the upkeep is paid, so neither a war that never ends nor a new one
+     * saves the upkeep, and the bank pays as usual during a war.
+     */
+    private static boolean landWaitsForWar(Region region) {
+        long period = Resources.<RegionsFile>get(ResourceType.Regions).getUpkeepTimer() * 1000L;
+
+        return WarManager.isRegionInWar(region) && System.currentTimeMillis() - region.getUpkeepAt() < period;
+    }
+
     private static void pass() {
         for (Region region : RegionManager.getAll()) {
             if (!Database.acceptsChanges()) {
                 return;
             }
 
-            // A region in a war keeps its bank and land until the war ends; the upkeep stays due.
-            if (WarManager.isRegionInWar(region)) {
-                continue;
-            }
-
             if (System.currentTimeMillis() > region.getUpkeepAt()) {
                 double amountToPay = UpkeepUtility.getAmountToPay(region);
 
                 if (!region.payFromBank(amountToPay)) {
-                    int chunksToRemove = UpkeepUtility.getChunksToRemove(region);
+                    // A region in a war keeps its land while it fights; the upkeep stays due and the owner is told.
+                    int chunksToRemove = landWaitsForWar(region) ? 0 : UpkeepUtility.getChunksToRemove(region);
 
                     if (chunksToRemove > 0) {
                         for (int i = 0; i < chunksToRemove; i++) {

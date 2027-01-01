@@ -551,5 +551,42 @@ class MenuAccessTest {
         }
     }
 
+    @Test
+    void transferIsRefusedInAWar() {
+        player(6);
+        Mockito.when(Resources.<RegionsFile>get(ResourceType.Regions).isWarsEnabled()).thenReturn(true);
+        War war = new War(50, "w", "w", "", List.of(10L, 99L), 100, System.currentTimeMillis(), null, 0, 0, 0, 0);
+        try {
+            // In a war at the click: nothing is asked.
+            Homestead.WAR_CACHE.putOrUpdate(war);
+            new MiscellaneousSettingsMenu(owner, region);
+            click(owner, TRANSFER_SLOT, ClickType.LEFT);
+            assertNull(PlayerInputSession.SESSIONS.get(owner.getUniqueId()));
+
+            // In a war by the answer: the owner stays and the menu opens again.
+            Homestead.WAR_CACHE.remove(war.getUniqueId());
+            InventoryManager.unregister(owner);
+            new MiscellaneousSettingsMenu(owner, region);
+            click(owner, TRANSFER_SLOT, ClickType.LEFT);
+            PlayerInputSession session = PlayerInputSession.SESSIONS.get(owner.getUniqueId());
+            assertNotNull(session);
+            List<Runnable> tasks = new ArrayList<>();
+            Mockito.doAnswer(call -> {
+                tasks.add(call.getArgument(0));
+                return null;
+            }).when(Homestead.getInstance()).runSyncTask(Mockito.any());
+            session.onChat(new AsyncPlayerChatEvent(false, owner, "player6", new HashSet<>()));
+            assertEquals(1, tasks.size(), "the text was refused");
+            Homestead.WAR_CACHE.putOrUpdate(war);
+            tasks.getFirst().run();
+            assertEquals(owner.getUniqueId(), region.getOwnerId());
+            // The menu opens again.
+            assertEquals(2, tasks.size());
+        } finally {
+            Homestead.WAR_CACHE.remove(war.getUniqueId());
+            PlayerInputSession.SESSIONS.clear();
+        }
+    }
+
     private static final int TRANSFER_SLOT = 14;
 }

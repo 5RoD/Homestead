@@ -341,9 +341,14 @@ public final class WarManager {
             return;
         }
 
-        long delayTicks = delayMillis / 50;
+        handleTimeoutLater(war.getUniqueId(), secondsUntilTimeout(war));
+    }
 
-        handleTimeoutLater(war.getUniqueId(), (int) Math.max(1, delayTicks / 20));
+    /** Rounded up and capped: a time-out further away than an int of seconds wrapped around and was checked too early, once. */
+    private static int secondsUntilTimeout(War war) {
+        long delayMillis = war.getTimeout() - System.currentTimeMillis();
+
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1, (delayMillis + 999) / 1000));
     }
 
     private static void handleTimeoutLater(long warId, int seconds) {
@@ -352,8 +357,11 @@ public final class WarManager {
 
             if (war == null) return;
 
-            // The war waits until its end can be stored.
-            if (Database.acceptsChanges()) {
+            // Woken before its time-out: it waits again instead of never ending, and its end still waits for the database.
+            if (!war.hasTimedOut()) {
+                handleTimeoutLater(warId, secondsUntilTimeout(war));
+            } else if (Database.acceptsChanges()) {
+                // The war waits until its end can be stored.
                 handleTimeout(war);
             } else {
                 handleTimeoutLater(warId, 10);

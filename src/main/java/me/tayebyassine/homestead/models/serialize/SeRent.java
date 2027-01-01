@@ -23,6 +23,8 @@ public final class SeRent {
     private long untilAt;
     private SeNoticeToVacate noticeToVacate;
     private double securityDeposit;
+    /** What the current renter paid as deposit and gets back; 0 without a renter. */
+    private double paidDeposit;
     private double price;
 
     /**
@@ -48,6 +50,7 @@ public final class SeRent {
         this.untilAt = untilAt;
         this.noticeToVacate = null;
         this.securityDeposit = securityDeposit;
+        this.paidDeposit = renterId != null ? securityDeposit : 0;
         this.price = price;
     }
 
@@ -81,6 +84,12 @@ public final class SeRent {
 
             if (split.length > 6 && !split[6].equals("null")) {
                 rent.setNoticeToVacate(SeNoticeToVacate.deserialize(split[6]));
+            }
+
+            // Older saves do not know the paid deposit, and one that is no amount is not paid out: the current one is taken.
+            if (split.length > 7 && rent.hasRenter()) {
+                double paid = Double.parseDouble(split[7]);
+                if (Double.isFinite(paid) && paid >= 0) rent.paidDeposit = paid;
             }
 
             return rent;
@@ -118,6 +127,7 @@ public final class SeRent {
         this.startedAt = 0L;
         this.untilAt = -1L;
         this.noticeToVacate = null;
+        this.paidDeposit = 0;
 
         return renter;
     }
@@ -254,6 +264,16 @@ public final class SeRent {
     }
 
     /**
+     * Returns the deposit the current renter paid, which is what is refunded when the rent ends,
+     * regardless of later edits to {@link #securityDeposit}.
+     *
+     * @return the paid deposit, or {@code 0} without a renter
+     */
+    public double getPaidDeposit() {
+        return paidDeposit;
+    }
+
+    /**
      * Returns the rental price.
      */
     public double getPrice() {
@@ -272,14 +292,15 @@ public final class SeRent {
      */
     public String serialize() {
         String noticeStr = noticeToVacate != null ? noticeToVacate.serialize() : "null";
-        return String.format("%s,%s,%s,%s,%s,%s,%s",
+        return String.format("%s,%s,%s,%s,%s,%s,%s,%s",
                 renterId != null ? renterId.toString() : "null",
                 duration,
                 startedAt,
                 untilAt,
                 securityDeposit,
                 price,
-                noticeStr
+                noticeStr,
+                paidDeposit
         );
     }
 
@@ -298,11 +319,12 @@ public final class SeRent {
                 && this.untilAt == other.untilAt
                 && this.securityDeposit == other.securityDeposit
                 && this.price == other.price
+                && this.paidDeposit == other.paidDeposit
                 && java.util.Objects.equals(this.noticeToVacate, other.noticeToVacate);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(renterId, duration, startedAt, untilAt, securityDeposit, price, noticeToVacate);
+        return java.util.Objects.hash(renterId, duration, startedAt, untilAt, securityDeposit, paidDeposit, price, noticeToVacate);
     }
 }

@@ -255,6 +255,13 @@ public final class MiscellaneousSettingsMenu {
                 return;
             }
 
+            // The deaths of the old owner would no longer count: the war could not be lost.
+            if (WarManager.isRegionInWar(region)) {
+                Messages.send(player, "commands.war.24");
+                PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+                return;
+            }
+
             player.closeInventory();
 
             PlayerInputSession.builder(Homestead.getInstance(), player)
@@ -266,6 +273,14 @@ public final class MiscellaneousSettingsMenu {
                         OfflinePlayer targetPlayer = Homestead.getInstance().getOfflinePlayerSync(input);
 
                         if (targetPlayer == null) return;
+
+                        // A war that began while the owner was typing.
+                        if (WarManager.isRegionInWar(region)) {
+                            Messages.send(player, "commands.war.24");
+                            PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+                            Homestead.getInstance().runSyncTask(() -> new MiscellaneousSettingsMenu(player, region));
+                            return;
+                        }
 
                         final OfflinePlayer oldOwner = region.getOwner();
 

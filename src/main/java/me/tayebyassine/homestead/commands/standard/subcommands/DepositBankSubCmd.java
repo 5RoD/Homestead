@@ -6,7 +6,6 @@ import me.tayebyassine.homestead.commands.CommandSenderType;
 import me.tayebyassine.homestead.commands.SubCommandBuilder;
 import me.tayebyassine.homestead.flags.ControlFlag;
 import me.tayebyassine.homestead.logs.Logger;
-import me.tayebyassine.homestead.managers.WarManager;
 import me.tayebyassine.homestead.models.Region;
 import me.tayebyassine.homestead.sessions.TargetRegionSession;
 import me.tayebyassine.homestead.util.java.Formatter;
@@ -62,10 +61,7 @@ public final class DepositBankSubCmd extends SubCommandBuilder {
             return true;
         }
 
-        if (WarManager.isRegionInWar(region)) {
-            Messages.send(player, "commands.deposit.3");
-            return true;
-        }
+        // A deposit during a war is allowed: it pays the upkeep and can only make the prize of the winner bigger.
 
         if (!PlayerUtility.hasControlPermissionFlag(region, player, ControlFlag.DEPOSIT_MONEY, true)) {
             return true;

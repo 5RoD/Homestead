@@ -91,6 +91,8 @@ public final class RentConfigMenu {
                 return;
             }
 
+            if (isRented(player, region, subArea)) return;
+
             player.closeInventory();
 
             RegionsFile config = Resources.get(ResourceType.Regions);
@@ -103,6 +105,11 @@ public final class RentConfigMenu {
                     .requires(() -> checkValid(player, region, subArea)
                             && PlayerUtility.hasControlPermissionFlag(region, player, ControlFlag.MANAGE_SUBAREAS, true))
                     .callback((p, input) -> {
+                        // Rented while the owner was typing.
+                        if (isRented(player, region, subArea)) {
+                            Homestead.getInstance().runSyncTask(() -> new RentConfigMenu(player, region, subArea));
+                            return;
+                        }
                         double price = Double.parseDouble(input);
                         SeRent rent = subArea != null ? subArea.getRent() : region.getRent();
                         double oldPrice = rent.getPrice();
@@ -126,6 +133,8 @@ public final class RentConfigMenu {
                 return;
             }
 
+            if (isRented(player, region, subArea)) return;
+
             player.closeInventory();
 
             RegionsFile config = Resources.get(ResourceType.Regions);
@@ -138,15 +147,14 @@ public final class RentConfigMenu {
                     .requires(() -> checkValid(player, region, subArea)
                             && PlayerUtility.hasControlPermissionFlag(region, player, ControlFlag.MANAGE_SUBAREAS, true))
                     .callback((p, input) -> {
+                        // Rented while the owner was typing.
+                        if (isRented(player, region, subArea)) {
+                            Homestead.getInstance().runSyncTask(() -> new RentConfigMenu(player, region, subArea));
+                            return;
+                        }
                         long days = Long.parseLong(input);
                         long duration = days == -1 ? -1L : days * 24L * 60 * 60 * 1000;
                         SeRent rent = subArea != null ? subArea.getRent() : region.getRent();
-
-                        if (rent.hasRenter() && rent.hasNoticeToVacate()) {
-                            Messages.send(player, "commands.rent.15");
-                            PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
-                            return;
-                        }
 
                         long oldDuration = rent.getDuration();
                         rent.setDuration(duration);
@@ -176,6 +184,8 @@ public final class RentConfigMenu {
                 return;
             }
 
+            if (isRented(player, region, subArea)) return;
+
             player.closeInventory();
 
             RegionsFile config = Resources.get(ResourceType.Regions);
@@ -188,6 +198,11 @@ public final class RentConfigMenu {
                     .requires(() -> checkValid(player, region, subArea)
                             && PlayerUtility.hasControlPermissionFlag(region, player, ControlFlag.MANAGE_SUBAREAS, true))
                     .callback((p, input) -> {
+                        // Rented while the owner was typing.
+                        if (isRented(player, region, subArea)) {
+                            Homestead.getInstance().runSyncTask(() -> new RentConfigMenu(player, region, subArea));
+                            return;
+                        }
                         double deposit = Double.parseDouble(input);
                         SeRent rent = subArea != null ? subArea.getRent() : region.getRent();
                         double oldDeposit = rent.getSecurityDeposit();
@@ -375,9 +390,22 @@ public final class RentConfigMenu {
         };
     }
 
+    /** The price, deposit and duration of a rent that somebody holds stay as they agreed to them. */
+    private static boolean isRented(Player player, Region region, SubArea subArea) {
+        if (!(subArea != null ? subArea.getRent() : region.getRent()).hasRenter()) return false;
+
+        Messages.send(player, "commands.rent.16");
+        PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+        return true;
+    }
+
     private static boolean validatePrice(Player player, String input, double min, double max) {
         try {
             double value = Double.parseDouble(input);
+            if (!Double.isFinite(value)) {
+                Messages.send(player, "commands.rent.10");
+                return false;
+            }
             if (value < min || value > max) {
                 Messages.send(player, "commands.rent.9", Formatter.getBalance(min), Formatter.getBalance(max));
                 return false;
