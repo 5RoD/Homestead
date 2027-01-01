@@ -316,6 +316,7 @@ commands:
     14: "{__prefix__} &7Rent cancelled."
     15: "{__prefix__} &cOnly the owner of this region can configure rent!"
     16: "{__prefix__} &cThis cannot be changed as long as somebody rents it."
+    17: "{__prefix__} &cThe offer has changed since you opened it. Please look at it again."
   info:
     0: "{__prefix__} &cNo region found with the name '&2{0}&c'."
     1: "{__prefix__} &7You are currently in the wilderness."
@@ -499,6 +500,7 @@ commands:
     21: "{__prefix__} &7Kill: &2{killer} &7(&c{killer-region}&7) &7eliminated &2{victim} &7(&c{victim-region}&7) &7[&c{kills}&7/&c{goal}&7]"
     22: "{__prefix__} &cOwnership War has timed out!"
     23: "{__prefix__} &7The region &2{0} &7has won by having more kills (&c{1}&7 vs &c{2}&7)."
+    24: "{__prefix__} &cThis region is in a war, its owner cannot change until the war ends."
   withdraw:
     0: "{__prefix__} &cPlease provide the amount to withdraw, or use 'all' to withdraw all savings."
     1: "{__prefix__} &cEconomy integration is disabled."

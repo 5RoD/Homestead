@@ -367,8 +367,10 @@ public final class SubArea {
         double deposit;
 
         synchronized (this) {
-            renter = getRent().clearAndGetRenter();
-            deposit = rent.getSecurityDeposit();
+            SeRent current = getRent();
+            // Refund what the renter paid, not what the security deposit is now.
+            deposit = current.getPaidDeposit();
+            renter = current.clearAndGetRenter();
         }
 
         if (renter == null) return false;

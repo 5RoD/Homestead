@@ -301,6 +301,7 @@ commands:
     14: '{__prefix__} &7Bérlet visszavonva.'
     15: '{__prefix__} &cCsak ennek a régiónak a tulajdonosa állíthatja be a bérletet!'
     16: '{__prefix__} &cEz nem módosítható, amíg valaki bérli.'
+    17: '{__prefix__} &cAz ajánlat megváltozott, mióta megnyitottad. Kérjük, nézd meg újra.'
   info:
     0: '{__prefix__} &cNem található régió ''&2{0}&c'' néven.'
     1: '{__prefix__} &7Jelenleg a vadonban vagy.'
@@ -484,6 +485,7 @@ commands:
     21: '{__prefix__} &7Ölés: &2{killer} &7(&c{killer-region}&7) &7megölte &2{victim}-t &7(&c{victim-region}&7) &7[&c{kills}&7/&c{goal}&7]'
     22: '{__prefix__} &cA tulajdonjogi háború lejárt!'
     23: '{__prefix__} &7A &2{0} &erégió nyert, mivel több ölése volt (&c{1}&7 vs &c{2}&7).'
+    24: '{__prefix__} &cEz a régió háborúban áll, a tulajdonosa a háború végéig nem változhat.'
   withdraw:
     0: '{__prefix__} &cKérjük, add meg a kivenni kívánt összeget, vagy használd az ''all'' parancsot az összes megtakarítás kivételéhez.'
     1: '{__prefix__} &cA gazdasági integráció le van tiltva.'

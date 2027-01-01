@@ -303,6 +303,7 @@ commands:
     14: '{__prefix__} &7Alquiler cancelado.'
     15: '{__prefix__} &cSolo el dueño de esta región puede configurar el alquiler!'
     16: '{__prefix__} &cEsto no se puede cambiar mientras alguien lo alquila.'
+    17: '{__prefix__} &cLa oferta ha cambiado desde que la abriste. Por favor, revísala de nuevo.'
   info:
     0: '{__prefix__} &cNo se encontró ninguna región con el nombre ''&2{0}&c''.'
     1: '{__prefix__} &7Actualmente estás en el desierto.'
@@ -486,6 +487,7 @@ commands:
     21: '{__prefix__} &7Muerte: &2{killer} &7(&c{killer-region}&7) &7eliminó a &2{victim} &7(&c{victim-region}&7) &7[&c{kills}&7/&c{goal}&7]'
     22: '{__prefix__} &c¡La Guerra de Propiedad ha expirado!'
     23: '{__prefix__} &7La región &2{0} &7ha ganado por tener más muertes (&c{1}&7 vs &c{2}&7).'
+    24: '{__prefix__} &cEsta región está en guerra, su dueño no puede cambiar hasta que termine la guerra.'
   withdraw:
     0: '{__prefix__} &cPor favor proporciona la cantidad a retirar, o usa ''all'' para retirar todos los ahorros.'
     1: '{__prefix__} &cLa integración económica está desactivada.'

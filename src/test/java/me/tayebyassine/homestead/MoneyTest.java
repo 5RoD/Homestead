@@ -35,8 +35,10 @@ import me.tayebyassine.homestead.resources.Resources;
 import me.tayebyassine.homestead.resources.files.ConfigFile;
 import me.tayebyassine.homestead.resources.files.RegionsFile;
 import me.tayebyassine.homestead.sessions.AutoClaimSession;
+import me.tayebyassine.homestead.sessions.PlayerInputSession;
 import me.tayebyassine.homestead.sessions.TargetRegionSession;
 import me.tayebyassine.homestead.util.java.Formatter;
+import me.tayebyassine.homestead.util.java.Placeholder;
 import me.tayebyassine.homestead.util.minecraft.chat.Messages;
 import me.tayebyassine.homestead.util.minecraft.chunks.PersistentChunkTicket;
 import me.tayebyassine.homestead.util.minecraft.limits.Limits;
@@ -55,6 +57,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -501,9 +504,52 @@ class MoneyTest extends LandFixture {
     }
 
     private List<String> rents(SubArea area, SeRent offer) {
+        return rents(area, offer, shownOf(offer));
+    }
+
+    private List<String> rents(SubArea area, SeRent offer, SeRent shown) {
         said.clear();
-        click(RentConfirmationMenu.class, "handleAccept", stranger, region, area, offer);
+        click(RentConfirmationMenu.class, "handleAccept", stranger, region, area, offer, shown);
         return said;
+    }
+
+    /** The offer as the menu shows it when it opens. */
+    private static SeRent shownOf(SeRent offer) {
+        return new SeRent((UUID) null, offer.getDuration(), 0, -1, offer.getSecurityDeposit(), offer.getPrice());
+    }
+
+    @Test
+    void anOfferThatChangedAfterItWasShownIsNotTaken() {
+        SubArea area = area();
+        for (SubArea what : new SubArea[]{area, null}) {
+            for (String change : List.of("price", "deposit", "duration")) {
+                balances.clear();
+                region.setRent(offer());
+                area.setRent(offer());
+                SeRent offer = rentOf(region, what);
+                SeRent shown = shownOf(offer);
+                switch (change) {
+                    case "price" -> offer.setPrice(900);
+                    case "deposit" -> offer.setSecurityDeposit(700);
+                    default -> offer.setDuration(1);
+                }
+                has(stranger, 2000);
+                assertEquals(List.of("commands.rent.17"), rents(what, offer, shown), change);
+                assertEquals(2000, balance(stranger), change);
+                assertEquals(0, balance(owner), change);
+                assertFalse(rentOf(region, what).hasRenter(), change);
+            }
+            // Unchanged: what was shown is paid and kept.
+            region.setRent(offer());
+            area.setRent(offer());
+            has(stranger, 500);
+            assertEquals(List.of(what != null ? "signs.9" : "signs.8"), rents(what, rentOf(region, what)));
+            SeRent rent = rentOf(region, what);
+            assertEquals(stranger.getUniqueId(), rent.getRenterId());
+            assertEquals(380, balance(stranger));
+            assertEquals(20, rent.getPaidDeposit());
+            assertEquals(60_000, rent.getDuration());
+        }
     }
 
     @Test
@@ -984,12 +1030,20 @@ class MoneyTest extends LandFixture {
     }
 
     @Test
-    void theUpkeepOfARegionInAWarWaitsForTheEnd() {
+    void theLandOfARegionInAWarWaitsOnePeriodAtMost() {
         Mockito.when(config.isWarsEnabled()).thenReturn(true);
+        Mockito.when(config.getUpkeepTimer()).thenReturn(3600);
+        // A war that nobody ends.
         War war = new War(50, "w", "w", "", List.of(10L, 12L), 100, 1, null, 0, 0, 0, 0);
         Homestead.WAR_CACHE.putOrUpdate(war);
         second.setUpkeepAt(Long.MAX_VALUE);
-        region.setUpkeepAt(1);
+        neighbour.setUpkeepAt(Long.MAX_VALUE);
+        long due = System.currentTimeMillis() - 1000;
+        region.setUpkeepAt(due);
+        Mockito.when(owner.isOnline()).thenReturn(true);
+        messages.when(() -> Messages.send(Mockito.any(Player.class), Mockito.anyString(), Mockito.any(Placeholder.class)))
+                .thenAnswer(call -> said.add(call.getArgument(1)));
+        said.clear();
         try (MockedStatic<me.tayebyassine.homestead.util.minecraft.economy.UpkeepUtility> upkeep =
                      Mockito.mockStatic(me.tayebyassine.homestead.util.minecraft.economy.UpkeepUtility.class)) {
             upkeep.when(() -> me.tayebyassine.homestead.util.minecraft.economy.UpkeepUtility.getAmountToPay(Mockito.any()))
@@ -998,24 +1052,199 @@ class MoneyTest extends LandFixture {
                     .thenReturn(1);
             upkeep.when(me.tayebyassine.homestead.util.minecraft.economy.UpkeepUtility::getNewUpkeepAt)
                     .thenReturn(Long.MAX_VALUE);
-            // Too poor to pay: no land is taken during the war.
             try (MockedStatic<ChunkManager> chunks = Mockito.mockStatic(ChunkManager.class, Mockito.CALLS_REAL_METHODS)) {
+                chunks.when(() -> ChunkManager.removeRandomChunk(Mockito.anyLong())).thenAnswer(call -> null);
+                // Too poor to pay: no land is taken while it fights, the upkeep stays due.
                 region.setBank(30);
                 me.tayebyassine.homestead.events.RegionUpkeep.trigger();
                 assertEquals(30, region.getBank());
-                chunks.verify(() -> ChunkManager.removeRandomChunk(Mockito.anyLong()), Mockito.never());
+                assertEquals(due, region.getUpkeepAt());
+                chunks.verify(() -> ChunkManager.removeRandomChunk(10L), Mockito.never());
+                // The owner is told, once.
+                assertEquals(List.of("common.upkeep_error_cannot_pay"), said);
+                // A period after the due date the war no longer helps, a new war neither.
+                region.setUpkeepAt(System.currentTimeMillis() - 3_600_000);
+                Homestead.WAR_CACHE.remove(war.getUniqueId());
+                Homestead.WAR_CACHE.putOrUpdate(new War(51, "v", "v", "", List.of(10L, 12L), 100, System.currentTimeMillis(), null, 0, 0, 0, 0));
+                me.tayebyassine.homestead.events.RegionUpkeep.trigger();
+                chunks.verify(() -> ChunkManager.removeRandomChunk(10L));
             }
-            // Rich enough: nothing is taken either, the upkeep stays due.
+            // Rich enough: the bank pays as usual, also during a war.
+            region.setUpkeepAt(due);
             region.setBank(100);
-            me.tayebyassine.homestead.events.RegionUpkeep.trigger();
-            assertEquals(100, region.getBank());
-            assertEquals(1, region.getUpkeepAt());
-            // After the war it is paid once.
-            Homestead.WAR_CACHE.remove(war.getUniqueId());
             me.tayebyassine.homestead.events.RegionUpkeep.trigger();
             me.tayebyassine.homestead.events.RegionUpkeep.trigger();
             assertEquals(40, region.getBank());
             assertEquals(Long.MAX_VALUE, region.getUpkeepAt());
+        }
+    }
+
+    @Test
+    void aRegionInAWarTakesDepositsButPaysNothingOut() {
+        Mockito.when(config.isWarsEnabled()).thenReturn(true);
+        Homestead.WAR_CACHE.putOrUpdate(new War(50, "w", "w", "", List.of(10L, 12L), 100, System.currentTimeMillis(), null, 0, 0, 0, 0));
+        has(owner, 100);
+        said.clear();
+        new DepositBankSubCmd().onExecution(owner, new String[]{"40"});
+        assertFalse(said.contains("commands.deposit.3"), said.toString());
+        assertEquals(40, region.getBank());
+        assertEquals(60, balance(owner));
+        said.clear();
+        new WithdrawBankSubCmd().onExecution(owner, new String[]{"40"});
+        assertEquals(List.of("commands.withdraw.3"), said);
+        assertEquals(40, region.getBank());
+        assertEquals(60, balance(owner));
+    }
+
+    @Test
+    void anEarlyTimeOutCheckWaitsForTheDatabaseToo() {
+        long now = System.currentTimeMillis();
+        War war = Mockito.spy(new War(52, "o", "o", "", List.of(10L, 12L), 0, now, War.WagerType.OWNERSHIP, 5, 0, 0, now + 5000));
+        Homestead.WAR_CACHE.putOrUpdate(war);
+        List<Runnable> tasks = new ArrayList<>();
+        Mockito.doAnswer(call -> {
+            tasks.add(call.getArgument(0));
+            return null;
+        }).when(Homestead.getInstance()).runSyncTaskLater(Mockito.any(), Mockito.anyInt());
+        WarManager.scheduleTimeout(war);
+        assertEquals(1, tasks.size());
+        // Woken a moment before the time-out, which has passed by the next look, while the database takes no changes.
+        Mockito.when(war.hasTimedOut()).thenReturn(false, true);
+        Mockito.when(war.getTimeout()).thenReturn(now - 1);
+        Mockito.when(Homestead.getInstance().isEnabled()).thenReturn(false);
+        tasks.get(0).run();
+        assertSame(war, WarManager.findWar(52));
+        assertEquals(2, tasks.size());
+        tasks.get(1).run();
+        assertSame(war, WarManager.findWar(52));
+        assertEquals(3, tasks.size());
+    }
+
+    @Test
+    void aFarTimeOutIsNotCheckedTooEarly() {
+        long now = System.currentTimeMillis();
+        War war = new War(51, "o", "o", "", List.of(10L, 12L), 0, now, War.WagerType.OWNERSHIP, 5, 0, 0,
+                now + Integer.MAX_VALUE * 60_000L);
+        Homestead.WAR_CACHE.putOrUpdate(war);
+        List<Runnable> tasks = new ArrayList<>();
+        List<Integer> seconds = new ArrayList<>();
+        Mockito.doAnswer(call -> {
+            tasks.add(call.getArgument(0));
+            seconds.add(call.getArgument(1));
+            return null;
+        }).when(Homestead.getInstance()).runSyncTaskLater(Mockito.any(), Mockito.anyInt());
+        WarManager.scheduleTimeout(war);
+        assertEquals(List.of(Integer.MAX_VALUE), seconds);
+        // Woken before the time-out: the war goes on and waits again.
+        tasks.getFirst().run();
+        assertEquals(2, seconds.size());
+        assertTrue(seconds.get(1) > 1, seconds.toString());
+        assertSame(war, WarManager.findWar(51));
+    }
+
+    // ---- rent offers ----
+
+    private static SeRent rentOf(Region region, SubArea area) {
+        return area != null ? area.getRent() : region.getRent();
+    }
+
+    @Test
+    void theDepositThatComesBackIsTheOnePaid() {
+        SubArea area = area();
+        for (SubArea what : new SubArea[]{area, null}) {
+            for (String how : List.of("time", "handleCancelRent", "handleEndRent")) {
+                balances.clear();
+                region.setRent(offer());
+                area.setRent(offer());
+                SeRent paid = rented(stranger);
+                // Raised behind the renter's back, and kept through a save.
+                paid.setSecurityDeposit(500);
+                SeRent rent = SeRent.deserialize(paid.serialize());
+                assertEquals(paid, rent);
+                if (what != null) what.setRent(rent);
+                else region.setRent(rent);
+                try (MockedConstruction<RentConfigMenu> ignored = Mockito.mockConstruction(RentConfigMenu.class)) {
+                    if (how.equals("time")) RegionRent.trigger();
+                    else click(RentConfigMenu.class, how, owner, region, what);
+                }
+                assertEquals(20, balance(stranger), how + " " + what);
+                assertFalse(rent.hasRenter());
+                assertEquals(0, rent.getPaidDeposit());
+                // The next renter is asked the new deposit.
+                assertEquals(500, rent.getSecurityDeposit());
+            }
+        }
+    }
+
+    @Test
+    void aRentOfAnOlderSaveGivesBackTheDepositItHas() {
+        String old = stranger.getUniqueId() + ",60000,1,2,20.0,100.0,null";
+        SeRent rent = SeRent.deserialize(old);
+        assertEquals(20, rent.getPaidDeposit());
+        assertEquals(old + ",20.0", rent.serialize());
+        // Without a renter nobody paid anything.
+        assertEquals(0, SeRent.deserialize("null,60000,0,-1,20.0,100.0,null,7.0").getPaidDeposit());
+        assertEquals(0, offer().getPaidDeposit());
+        // A paid deposit that is no amount is not paid out.
+        for (String paid : List.of("NaN", "Infinity", "-Infinity", "-5.0")) {
+            assertEquals(20, SeRent.deserialize(old + "," + paid).getPaidDeposit(), paid);
+        }
+    }
+
+    @Test
+    void theOfferOfARentThatSomebodyHoldsStays() {
+        SubArea area = area();
+        for (SubArea what : new SubArea[]{area, null}) {
+            region.setRent(offer());
+            area.setRent(offer());
+            SeRent rent = rented(stranger);
+            if (what != null) what.setRent(rent);
+            else region.setRent(rent);
+            for (String handler : List.of("handlePrice", "handleSecurityDeposit", "handleDuration")) {
+                said.clear();
+                click(RentConfigMenu.class, handler, owner, region, what, new Placeholder());
+                assertEquals(List.of("commands.rent.16"), said, handler);
+                assertFalse(PlayerInputSession.SESSIONS.containsKey(owner.getUniqueId()), handler);
+            }
+            assertEquals(20, rent.getSecurityDeposit());
+            assertEquals(100, rent.getPrice());
+            assertEquals(60_000, rent.getDuration());
+            assertEquals(2, rent.getUntilAt());
+        }
+    }
+
+    @Test
+    void theOfferIsCheckedAtTheAnswer() {
+        Mockito.when(Resources.<ConfigFile>get(ResourceType.Config).getPlayerInputType()).thenReturn("none");
+        Mockito.when(config.getMaxRentPrice()).thenReturn(1000d);
+        Mockito.when(config.getMaxSecurityDeposit()).thenReturn(1000d);
+        Mockito.when(config.getMaxRentDays()).thenReturn(1000);
+        SubArea area = area();
+        try (MockedConstruction<RentConfigMenu> ignored = Mockito.mockConstruction(RentConfigMenu.class)) {
+            for (SubArea what : new SubArea[]{area, null}) {
+                for (String handler : List.of("handlePrice", "handleSecurityDeposit", "handleDuration")) {
+                    for (String answer : List.of("NaN", "Infinity", "-Infinity", "1e999", "rented")) {
+                        region.setRent(offer());
+                        area.setRent(offer());
+                        PlayerInputSession.SESSIONS.clear();
+                        click(RentConfigMenu.class, handler, owner, region, what, new Placeholder());
+                        PlayerInputSession session = PlayerInputSession.SESSIONS.get(owner.getUniqueId());
+                        assertNotNull(session, handler);
+                        said.clear();
+                        boolean rented = answer.equals("rented");
+                        // Somebody rents it while the owner types.
+                        if (rented) assertTrue(what != null ? area.startRent(rented(visitor)) : region.startRent(rented(visitor)));
+                        session.onChat(new AsyncPlayerChatEvent(false, owner, rented ? "50" : answer, new HashSet<>()));
+                        SeRent rent = rentOf(region, what);
+                        assertEquals(20, rent.getSecurityDeposit(), handler + " " + answer);
+                        assertEquals(100, rent.getPrice(), handler + " " + answer);
+                        assertEquals(60_000, rent.getDuration(), handler + " " + answer);
+                        assertEquals(List.of(rented ? "commands.rent.16" : "commands.rent.10"), said, handler + " " + answer);
+                    }
+                }
+            }
+        } finally {
+            PlayerInputSession.SESSIONS.clear();
         }
     }
 
