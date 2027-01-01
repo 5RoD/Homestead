@@ -509,7 +509,7 @@ class MoneyTest extends LandFixture {
 
     private List<String> rents(SubArea area, SeRent offer, SeRent shown) {
         said.clear();
-        click(RentConfirmationMenu.class, "handleAccept", stranger, region, area, offer, shown);
+        click(RentConfirmationMenu.class, "handleAccept", stranger, region, area, shown);
         return said;
     }
 
@@ -549,6 +549,54 @@ class MoneyTest extends LandFixture {
             assertEquals(380, balance(stranger));
             assertEquals(20, rent.getPaidDeposit());
             assertEquals(60_000, rent.getDuration());
+        }
+    }
+
+    @Test
+    void aDetachedConfirmationCannotBypassAReplacedOrMutatedOffer() {
+        SubArea area = area();
+        for (SubArea what : new SubArea[]{area, null}) {
+            // HS-RENT-1 (1): Player A opens confirmation on R1 ($100). Player B rents (replacing rent with R2) and ends R2.
+            // Owner raises R2 price to $5000. Player A clicking Accept must see commands.rent.17, NOT bypass R2 via stale R1.
+            balances.clear();
+            SeRent r1 = offer();
+            if (what != null) what.setRent(r1);
+            else region.setRent(r1);
+            SeRent shown = shownOf(r1);
+
+            SeRent r2 = rented(visitor);
+            assertTrue(what != null ? what.startRent(r2) : region.startRent(r2));
+            assertTrue(what != null ? what.endRent() : region.endRent());
+            assertSame(r2, rentOf(region, what));
+            r2.setPrice(5000);
+
+            has(stranger, 10_000);
+            assertEquals(List.of("commands.rent.17"), rents(what, r1, shown), "detached R1 must not bypass replaced R2");
+            assertEquals(10_000, balance(stranger));
+            assertFalse(rentOf(region, what).hasRenter());
+
+            // HS-RENT-1 (2): Live offer mutated inside RentStartEvent before synchronized lock must be rejected cleanly.
+            SeRent live = offer();
+            if (what != null) what.setRent(live);
+            else region.setRent(live);
+            SeRent shown2 = shownOf(live);
+            onEvent(ev -> live.setPrice(999));
+            try {
+                assertEquals(List.of("commands.rent.17"), rents(what, live, shown2), "live mutation during RentStartEvent must be rejected");
+                assertEquals(10_000, balance(stranger));
+                assertFalse(rentOf(region, what).hasRenter());
+            } finally {
+                onEvent(ev -> { });
+            }
+
+            // HS-RENT-1 (3): Failed withdrawIfDue must restore liveRent (not a stale detached offer).
+            SeRent live3 = offer();
+            if (what != null) what.setRent(live3);
+            else region.setRent(live3);
+            has(stranger, 500);
+            spends(stranger);
+            assertEquals(List.of("signs.4"), rents(what, live3, shownOf(live3)));
+            assertSame(live3, rentOf(region, what), "failed withdraw must restore the live SeRent instance");
         }
     }
 
@@ -907,8 +955,9 @@ class MoneyTest extends LandFixture {
 
             // A rent.
             SubArea area = area();
+            region.setRent(offer());
+            area.setRent(offer());
             for (SubArea what : new SubArea[]{area, null}) {
-                region.setRent(offer());
                 has(stranger, 500);
                 rents(what, offer());
                 before += 100;

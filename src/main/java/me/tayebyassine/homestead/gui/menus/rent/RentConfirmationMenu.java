@@ -41,7 +41,7 @@ public final class RentConfirmationMenu {
 
         Menu.builder(MENU_KEY, new Placeholder().add("{region-or-subarea}", subArea != null ? subArea.getName() : region.getName()), 9 * 3)
                 .item(13, MenuButtons.getButton(MENU_KEY, 0, placeholder))
-                .button(11, MenuButtons.getButton(MENU_KEY, 1, placeholder), handleAccept(player, region, subArea, rentOffer, shown))
+                .button(11, MenuButtons.getButton(MENU_KEY, 1, placeholder), handleAccept(player, region, subArea, shown))
                 .button(15, MenuButtons.getButton(MENU_KEY, 2, placeholder), handleDeny(player, region, subArea))
                 .fillEmptySlots()
                 .build()
@@ -54,7 +54,7 @@ public final class RentConfirmationMenu {
                 || offer.getDuration() != shown.getDuration();
     }
 
-    private static BiConsumer<Player, InventoryClickEvent> handleAccept(Player player, Region region, SubArea subArea, SeRent rentOffer, SeRent shown) {
+    private static BiConsumer<Player, InventoryClickEvent> handleAccept(Player player, Region region, SubArea subArea, SeRent shown) {
         return (_player, event) -> {
             if (!event.isLeftClick()) return;
 
@@ -65,8 +65,8 @@ public final class RentConfirmationMenu {
                 return;
             }
 
-            // The owner changed the offer while the player looked at it.
-            if (offerChanged(rentOffer, shown)) {
+            // The owner changed the live offer while the player looked at it (including after another rent ended).
+            if (offerChanged(currentRent, shown)) {
                 player.closeInventory();
                 Messages.send(player, "commands.rent.17");
                 PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
@@ -98,12 +98,29 @@ public final class RentConfirmationMenu {
             Homestead.callEvent(startEvent);
             if (startEvent.isCancelled()) return;
 
-            // Nobody ends the rent before it is paid.
+            // Nobody ends or edits the rent before it is paid.
             synchronized (subArea != null ? subArea : region) {
-                // Another player rented it, or it was deleted.
+                // Another player rented it, it was deleted, or the live offer changed before locking.
                 if (RegionManager.findRegion(region.getUniqueId()) == null
-                        || (subArea != null && SubAreaManager.findSubArea(subArea.getUniqueId()) == null)
-                        || !(subArea != null ? subArea.startRent(newRent) : region.startRent(newRent))) {
+                        || (subArea != null && SubAreaManager.findSubArea(subArea.getUniqueId()) == null)) {
+                    Messages.send(player, "commands.rent.13");
+                    PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+                    return;
+                }
+
+                SeRent liveRent = subArea != null ? subArea.getRent() : region.getRent();
+                if (liveRent.hasRenter()) {
+                    Messages.send(player, "commands.rent.13");
+                    PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+                    return;
+                }
+                if (offerChanged(liveRent, shown)) {
+                    player.closeInventory();
+                    Messages.send(player, "commands.rent.17");
+                    PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
+                    return;
+                }
+                if (!(subArea != null ? subArea.startRent(newRent) : region.startRent(newRent))) {
                     Messages.send(player, "commands.rent.13");
                     PlayerSound.play(player, PlayerSound.PredefinedSound.DENIED);
                     return;
@@ -111,9 +128,9 @@ public final class RentConfirmationMenu {
 
                 if (!PlayerBank.withdrawIfDue(player, totalCost)) {
                     if (subArea != null) {
-                        subArea.setRent(rentOffer);
+                        subArea.setRent(liveRent);
                     } else {
-                        region.setRent(rentOffer);
+                        region.setRent(liveRent);
                     }
 
                     Messages.send(player, "signs.4");
