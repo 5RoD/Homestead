@@ -43,7 +43,7 @@ public final class ClaimFlySession {
      * Checks whether the given player is in claim-fly mode.
      */
     public static boolean hasSession(Player player) {
-        return SESSIONS.contains(player.getUniqueId());
+        return !SESSIONS.isEmpty() && SESSIONS.contains(player.getUniqueId());
     }
 
     /**
