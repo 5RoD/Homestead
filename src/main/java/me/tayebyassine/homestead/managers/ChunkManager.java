@@ -408,7 +408,7 @@ public final class ChunkManager {
      * Finds a chunk by its world and coordinates.
      */
     public static RegionChunk findChunk(UUID worldId, int x, int z) {
-        return Homestead.POSITION_INDEXED_CHUNK_CACHE.get(new ChunkPositionKey(worldId, x, z));
+        return Homestead.POSITION_INDEXED_CHUNK_CACHE.get(worldId, x, z);
     }
 
     /**

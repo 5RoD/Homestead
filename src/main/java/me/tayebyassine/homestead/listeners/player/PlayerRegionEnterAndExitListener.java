@@ -73,7 +73,7 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
             return;
         }
 
-        if (LEAVING.contains(player.getUniqueId())) {
+        if (!LEAVING.isEmpty() && LEAVING.contains(player.getUniqueId())) {
             event.setCancelled(true);
             return;
         }
@@ -117,15 +117,14 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
      * @return {@code false} when he is sent out of it
      */
     private boolean judge(Player player, Location location) {
-        boolean isRegionInfoMessagesEnabled = Resources.<RegionsFile>get(ResourceType.Regions).isEnterExitRegionMessageEnabled();
-
         RegionChunk claim = claimAt(location);
         Region region = claim == null ? null : claim.getRegion();
 
         if (region != null) {
             // Player enters a region
 
-            if (REGION_ENTRY_MAP.containsKey(player.getUniqueId()) && REGION_ENTRY_MAP.get(player.getUniqueId()) == region.getUniqueId()) {
+            Long prevRegion = REGION_ENTRY_MAP.get(player.getUniqueId());
+            if (prevRegion != null && prevRegion.longValue() == region.getUniqueId()) {
                 return true;
             } else {
                 endClaimFly(player);
@@ -147,9 +146,8 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
                 return false;
             }
 
-            String regionDescription = region.getDescription() == null ? "?" : region.getDescription().replace("%player%", player.getName()).replace("%owner%", region.getOwnerName());
-
-            if (isRegionInfoMessagesEnabled) {
+            if (Resources.<RegionsFile>get(ResourceType.Regions).isEnterExitRegionMessageEnabled()) {
+                String regionDescription = region.getDescription() == null ? "?" : region.getDescription().replace("%player%", player.getName()).replace("%owner%", region.getOwnerName());
                 Placeholder placeholder = new Placeholder()
                         .add("{region-displayname}", region.getDisplayName())
                         .add("{region-owner}", region.getOwnerName())
@@ -210,6 +208,10 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
 
             endClaimFly(player);
 
+            if (REGION_ENTRY_MAP.isEmpty()) {
+                return true;
+            }
+
             Long entered = REGION_ENTRY_MAP.get(player.getUniqueId());
 
             if (entered == null) {
@@ -218,7 +220,7 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
 
             region = RegionManager.findRegion(entered);
 
-            if (isRegionInfoMessagesEnabled && !entered.equals(JUDGE_AGAIN)) {
+            if (!entered.equals(JUDGE_AGAIN) && Resources.<RegionsFile>get(ResourceType.Regions).isEnterExitRegionMessageEnabled()) {
                 Placeholder placeholder = new Placeholder();
 
                 if (region != null) {
@@ -319,7 +321,7 @@ public final class PlayerRegionEnterAndExitListener implements Listener {
     }
 
     private static void endClaimFly(Player player) {
-        if (!PlayerUtility.isOperator(player) && ClaimFlySession.hasSession(player)) {
+        if (ClaimFlySession.hasSession(player) && !PlayerUtility.isOperator(player)) {
             ClaimFlySession.removeSession(player);
 
             Messages.send(player, "commands.fly.2");
